@@ -71,7 +71,7 @@
     .cat-pill { background: var(--coral-soft); color: var(--coral); font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 8px; }
     .priority-pill { background: #fff3cd; color: #b4690e; font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
     .item-memo { font-size: 12px; color: var(--muted); margin-top: 6px; background: #faf5f2; padding: 6px 8px; border-radius: 8px; white-space: pre-wrap; }
-    .item-thumb { width: 68px; height: 68px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; cursor: pointer; }
+    .item-thumb { width: 76px; height: 76px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); margin-top: 8px; cursor: pointer; }
     .fab { position: fixed; right: 18px; bottom: 64px; width: 56px; height: 56px; border-radius: 50%; background: var(--coral); color: #fff; border: none; font-size: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(255, 123, 107, 0.45); z-index: 50; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 42, 68, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
     .modal { background: #fff; border-radius: 22px; padding: 20px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; }
@@ -80,6 +80,7 @@
     .field input[type="text"], .field input[type="number"], .field select, .field textarea { width: 100%; }
     .field-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin: 12px 0 16px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .preview-img { max-width: 100%; max-height: 150px; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); display: block; }
     .cat-manage-row { display: flex; gap: 8px; margin-bottom: 12px; }
     .cat-manage-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
     .cat-manage-item { display: flex; align-items: center; justify-content: space-between; background: #fdf6f2; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
@@ -105,6 +106,8 @@
     };
     const DEFAULT_CATEGORIES = ["입욕제", "의약품", "화장품·뷰티", "간식·식품", "커피·차", "문구·잡화", "생활용품", "기타"];
     const STORAGE_KEY = "japan_shopping_folders_v2";
+    const DB_NAME = "japan_shopping_photos_db";
+    const PHOTO_STORE = "photos";
 
     const DEFAULT_DATA = {
       displayCurrency: "JPY",
@@ -116,21 +119,85 @@
           updatedAt: nowLabel(),
           categories: [...DEFAULT_CATEGORIES],
           items: [
-            { id: "d1", name: "입욕제 세트", category: "입욕제", qty: 1, price: 1200, currency: "JPY", memo: "", photo: "", priority: true, done: false }
+            { id: "d1", name: "입욕제 세트", category: "입욕제", qty: 1, price: 1200, currency: "JPY", memo: "", hasPhoto: false, priority: true, done: false }
           ]
         }
       ]
     };
 
     let state = loadState();
+    let photoCache = {}; // itemId -> dataUrl
     let activeFolderId = null;
     let searchQuery = "";
     let filterCategory = "ALL";
     let modalPhotoData = "";
+    let dbPromise = null;
 
     function nowLabel() {
       const d = new Date();
       return `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    }
+
+    function openPhotoDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE)) {
+            db.createObjectStore(PHOTO_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function savePhoto(itemId, dataUrl) {
+      if (!dataUrl) {
+        photoCache[itemId] = "";
+        await deletePhoto(itemId);
+        return;
+      }
+      photoCache[itemId] = dataUrl;
+      const db = await openPhotoDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).put(dataUrl, itemId);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function deletePhoto(itemId) {
+      delete photoCache[itemId];
+      const db = await openPhotoDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).delete(itemId);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    }
+
+    async function loadAllPhotosIntoCache() {
+      const db = await openPhotoDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readonly");
+        const store = tx.objectStore(PHOTO_STORE);
+        const req = store.openCursor();
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            photoCache[cursor.key] = cursor.value;
+            cursor.continue();
+          } else {
+            resolve();
+          }
+        };
+        req.onerror = resolve;
+      });
     }
 
     function normalizeFolderCategories(rawCats, items = []) {
@@ -141,17 +208,24 @@
     }
 
     function normalizeItem(it, folderCurrency, folderCategories) {
+      const id = it.id || crypto.randomUUID();
       const cat = String(it.category || "기타").trim() || "기타";
       if (folderCategories && !folderCategories.includes(cat)) folderCategories.push(cat);
+      // 기존 localStorage에 들어있던 base64 사진이 있으면 메모리 캐시에 옮겨두고 메타데이터만 남김
+      const hasLegacyPhoto = typeof it.photo === "string" && it.photo.startsWith("data:image");
+      if (hasLegacyPhoto) {
+        photoCache[id] = it.photo;
+        savePhoto(id, it.photo).catch(() => {});
+      }
       return {
-        id: it.id || crypto.randomUUID(),
+        id,
         name: it.name || "항목",
         category: cat,
         qty: Math.max(1, Number(it.qty) || 1),
         price: Number(it.price) || 0,
         currency: CURRENCIES[it.currency] ? it.currency : folderCurrency,
         memo: it.memo || "",
-        photo: it.photo || "",
+        hasPhoto: Boolean(it.hasPhoto || hasLegacyPhoto),
         priority: Boolean(it.priority),
         done: Boolean(it.done)
       };
@@ -188,11 +262,21 @@
     }
 
     function saveState(showToast = false) {
+      const slimState = {
+        displayCurrency: state.displayCurrency,
+        folders: state.folders.map(f => ({
+          ...f,
+          items: f.items.map(it => {
+            const { photo, ...rest } = it;
+            return { ...rest, hasPhoto: Boolean(it.hasPhoto || photoCache[it.id]) };
+          })
+        }))
+      };
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slimState));
         if (showToast) alert("저장 완료!");
       } catch {
-        alert("저장 공간이 부족해요. 사진을 줄이거나 삭제해 주세요.");
+        alert("텍스트 데이터 저장 중 오류가 발생했어요.");
       }
     }
 
@@ -214,9 +298,20 @@
       return entries.map(([cur, sum]) => formatMoney(sum, cur)).join(" + ");
     }
 
-    function exportJson() {
+    async function exportJson() {
       saveState(false);
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      await loadAllPhotosIntoCache();
+      const payload = {
+        ...state,
+        folders: state.folders.map(f => ({
+          ...f,
+          items: f.items.map(it => ({
+            ...it,
+            photo: photoCache[it.id] || ""
+          }))
+        }))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -227,12 +322,19 @@
 
     function importJson(file) {
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(reader.result);
           const cur = CURRENCIES[parsed.displayCurrency] ? parsed.displayCurrency : state.displayCurrency;
           if (Array.isArray(parsed.folders)) {
             state = { displayCurrency: cur, folders: parsed.folders.map(f => normalizeFolder(f, cur)) };
+            for (const f of state.folders) {
+              for (const it of f.items) {
+                if (photoCache[it.id]) {
+                  await savePhoto(it.id, photoCache[it.id]);
+                }
+              }
+            }
           }
           saveState(true);
           render();
@@ -321,21 +423,24 @@
             ${folder.categories.map(c => `<option value="${escapeAttr(c)}" ${filterCategory === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
           </select>
         </div>
-        ${filtered.map(item => `
-          <div class="item-card">
-            <input class="item-check" type="checkbox" ${item.done ? "checked" : ""} onchange="toggleItem('${item.id}')" />
-            <div class="item-body">
-              <div class="item-title ${item.done ? "done" : ""}">${escapeHtml(item.name)} ${item.priority ? `<span class="priority-pill">필수 1순위</span>` : ""}</div>
-              <div class="item-tags">
-                <span class="cat-pill">${escapeHtml(item.category)}</span>
-                <span>수량 ${item.qty} · ${formatMoney(item.price, item.currency || folder.currency)}</span>
+        ${filtered.map(item => {
+          const src = photoCache[item.id] || "";
+          return `
+            <div class="item-card">
+              <input class="item-check" type="checkbox" ${item.done ? "checked" : ""} onchange="toggleItem('${item.id}')" />
+              <div class="item-body">
+                <div class="item-title ${item.done ? "done" : ""}">${escapeHtml(item.name)} ${item.priority ? `<span class="priority-pill">필수 1순위</span>` : ""}</div>
+                <div class="item-tags">
+                  <span class="cat-pill">${escapeHtml(item.category)}</span>
+                  <span>수량 ${item.qty} · ${formatMoney(item.price, item.currency || folder.currency)}</span>
+                </div>
+                ${item.memo ? `<div class="item-memo">${escapeHtml(item.memo)}</div>` : ""}
+                ${src ? `<img class="item-thumb" src="${src}" onclick="viewPhoto('${item.id}')" />` : ""}
               </div>
-              ${item.memo ? `<div class="item-memo">${escapeHtml(item.memo)}</div>` : ""}
-              ${item.photo ? `<img class="item-thumb" src="${item.photo}" onclick="viewPhoto('${item.id}')" />` : ""}
+              <button onclick="openItemModal('${item.id}')">✏️ 수정</button>
             </div>
-            <button onclick="openItemModal('${item.id}')">✏️ 수정</button>
-          </div>
-        `).join("")}
+          `;
+        }).join("")}
         <button class="fab" onclick="openItemModal(null)">+</button>
       `;
     }
@@ -357,7 +462,17 @@
 
     function openFolder(id) { activeFolderId = id; searchQuery = ""; filterCategory = "ALL"; render(); }
     function renameFolder(id) { const f = state.folders.find(x => x.id === id); const n = prompt("새 이름", f.name); if (n?.trim()) { f.name = n.trim(); f.updatedAt = nowLabel(); saveState(false); render(); } }
-    function deleteFolder(id) { if (!confirm("이 폴더를 삭제할까요?")) return; state.folders = state.folders.filter(x => x.id !== id); activeFolderId = null; saveState(false); render(); }
+    async function deleteFolder(id) {
+      if (!confirm("이 폴더를 삭제할까요?")) return;
+      const f = state.folders.find(x => x.id === id);
+      if (f) {
+        for (const it of f.items) await deletePhoto(it.id);
+      }
+      state.folders = state.folders.filter(x => x.id !== id);
+      activeFolderId = null;
+      saveState(false);
+      render();
+    }
     function toggleItem(id) { const f = state.folders.find(x => x.id === activeFolderId); const it = f.items.find(x => x.id === id); it.done = !it.done; f.updatedAt = nowLabel(); saveState(false); render(); }
 
     function openCategoryModal() {
@@ -398,7 +513,7 @@
       const f = state.folders.find(x => x.id === activeFolderId);
       const ex = itemId ? f.items.find(x => x.id === itemId) : null;
       const cur = ex?.currency || f.currency || state.displayCurrency;
-      modalPhotoData = ex?.photo || "";
+      modalPhotoData = ex ? (photoCache[ex.id] || "") : "";
       document.getElementById("modalRoot").innerHTML = `
         <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
           <div class="modal">
@@ -408,7 +523,13 @@
             <div class="field"><label>수량</label><input id="mQty" type="number" min="1" value="${ex?.qty || 1}" /></div>
             <div class="field"><label>예상 금액 (${CURRENCIES[cur]?.symbol || ""})</label><input id="mPrice" type="number" min="0" value="${ex?.price || 0}" /></div>
             <div class="field"><label>메모</label><textarea id="mMemo" rows="2">${escapeHtml(ex?.memo || "")}</textarea></div>
-            <div class="field"><label>사진 첨부</label><input type="file" accept="image/*" onchange="handlePhotoUpload(event)" /></div>
+            <div class="field">
+              <label>사진 첨부</label>
+              <input id="mPhoto" type="file" accept="image/*" onchange="handlePhotoUpload(event)" />
+              <div id="mPhotoPreviewWrap">
+                ${modalPhotoData ? `<img class="preview-img" src="${modalPhotoData}" /><button type="button" class="btn-danger" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="clearModalPhoto()">사진 제거</button>` : ""}
+              </div>
+            </div>
             <label class="field-check"><input id="mPriority" type="checkbox" ${ex?.priority ? "checked" : ""} /><span>필수 1순위</span></label>
             <div class="modal-actions">
               ${ex ? `<button class="btn-danger" style="margin-right:auto" onclick="deleteItemFromModal('${ex.id}')">삭제</button>` : ""}
@@ -433,51 +554,68 @@
           canvas.width = w; canvas.height = h;
           canvas.getContext("2d").drawImage(img, 0, 0, w, h);
           modalPhotoData = canvas.toDataURL("image/jpeg", 0.72);
+          document.getElementById("mPhotoPreviewWrap").innerHTML =
+            `<img class="preview-img" src="${modalPhotoData}" /><button type="button" class="btn-danger" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="clearModalPhoto()">사진 제거</button>`;
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    function saveItemFromModal(existingId) {
+    function clearModalPhoto() {
+      modalPhotoData = "";
+      const wrap = document.getElementById("mPhotoPreviewWrap");
+      if (wrap) wrap.innerHTML = "";
+      const inp = document.getElementById("mPhoto");
+      if (inp) inp.value = "";
+    }
+
+    async function saveItemFromModal(existingId) {
       const name = document.getElementById("mName").value.trim();
       if (!name) return;
       const f = state.folders.find(x => x.id === activeFolderId);
       const ex = existingId ? f.items.find(x => x.id === existingId) : null;
+      const itemId = existingId || crypto.randomUUID();
       const data = {
-        id: existingId || crypto.randomUUID(),
+        id: itemId,
         name,
         category: document.getElementById("mCat").value,
         qty: Math.max(1, Number(document.getElementById("mQty").value) || 1),
         price: Math.max(0, Number(document.getElementById("mPrice").value) || 0),
         currency: ex?.currency || f.currency || state.displayCurrency,
         memo: document.getElementById("mMemo").value.trim(),
-        photo: modalPhotoData,
+        hasPhoto: Boolean(modalPhotoData),
         priority: document.getElementById("mPriority").checked,
         done: Boolean(ex?.done)
       };
+      await savePhoto(itemId, modalPhotoData);
       if (existingId) { const i = f.items.findIndex(x => x.id === existingId); f.items[i] = data; } else f.items.push(data);
       f.updatedAt = nowLabel(); saveState(false); closeModal(); render();
     }
 
-    function deleteItemFromModal(id) {
+    async function deleteItemFromModal(id) {
       const f = state.folders.find(x => x.id === activeFolderId);
+      await deletePhoto(id);
       f.items = f.items.filter(x => x.id !== id); f.updatedAt = nowLabel(); saveState(false); closeModal(); render();
     }
 
     function viewPhoto(id) {
-      const f = state.folders.find(x => x.id === activeFolderId);
-      const it = f.items.find(x => x.id === id);
-      if (!it?.photo) return;
-      document.getElementById("modalRoot").innerHTML = `<div class="modal-backdrop" onclick="closeModal()"><div class="modal" style="text-align:center"><img src="${it.photo}" style="max-width:100%;border-radius:12px;" /><div style="margin-top:10px;"><button onclick="closeModal()">닫기</button></div></div></div>`;
+      const src = photoCache[id];
+      if (!src) return;
+      document.getElementById("modalRoot").innerHTML = `<div class="modal-backdrop" onclick="closeModal()"><div class="modal" style="text-align:center"><img src="${src}" style="max-width:100%;border-radius:12px;" /><div style="margin-top:10px;"><button onclick="closeModal()">닫기</button></div></div></div>`;
     }
 
     function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
     function escapeAttr(s) { return escapeHtml(s); }
-    render();
+
+    (async function init() {
+      try {
+        await loadAllPhotosIntoCache();
+        saveState(false);
+      } catch {}
+      render();
+    })();
   </script>
 </body>
 </html>
-
-    
