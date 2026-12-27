@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>쇼핑 폴더 체크리스트</title>
   <!-- 원하면 같은 폴더에 icon.png(카트 사진 정사각형)를 같이 올리고 아래 주석을 해제해 써 -->
-  <!-- <link rel="apple-touch-icon" sizes="180x180" href="/icon.png" /> -->
+  <!-- <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" /> -->
   <style>
     :root {
       --bg: #fdf6f2;
@@ -132,7 +132,6 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    /* 통계 카드 */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -169,7 +168,6 @@
       border-radius: 999px;
       transition: width 0.2s ease;
     }
-    /* 검색 & 카테고리 필터 */
     .filter-row {
       display: grid;
       grid-template-columns: 1fr auto;
@@ -177,7 +175,6 @@
       margin-bottom: 12px;
       width: 100%;
     }
-    /* 항목 카드 */
     .item-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -259,7 +256,6 @@
       display: block;
       cursor: pointer;
     }
-    /* 플로팅 추가 버튼 (Netlify 배지 위에 오도록 bottom 조정) */
     .fab {
       position: fixed;
       right: 18px;
@@ -279,7 +275,6 @@
       z-index: 50;
       cursor: pointer;
     }
-    /* 모달 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -348,6 +343,29 @@
       border: 1px solid var(--border);
       display: block;
     }
+    .cat-manage-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .cat-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .cat-manage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fdf6f2;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -382,7 +400,7 @@
       ZAR: { label: "🇿🇦 남아공 랜드 (ZAR)", symbol: "R", decimals: 2 }
     };
 
-    const CATEGORIES = ["입욕제", "의약품", "화장품·뷰티", "간식·식품", "커피·차", "문구·잡화", "생활용품", "기타"];
+    const DEFAULT_CATEGORIES = ["입욕제", "의약품", "화장품·뷰티", "간식·식품", "커피·차", "문구·잡화", "생활용품", "기타"];
     const STORAGE_KEY = "japan_shopping_folders_v2";
 
     const DEFAULT_DATA = {
@@ -392,6 +410,7 @@
           id: "donki",
           name: "돈키호테 메인",
           updatedAt: nowLabel(),
+          categories: [...DEFAULT_CATEGORIES],
           items: [
             { id: "d1", name: "입욕제 세트", category: "입욕제", qty: 1, price: 1200, currency: "JPY", memo: "", photo: "", priority: true, done: false },
             { id: "d2", name: "마스크팩", category: "화장품·뷰티", qty: 2, price: 729, currency: "JPY", memo: "", photo: "", priority: false, done: false },
@@ -402,6 +421,7 @@
           id: "kaldi-loft",
           name: "칼디·로프트·기타",
           updatedAt: nowLabel(),
+          categories: [...DEFAULT_CATEGORIES],
           items: [
             { id: "k1", name: "커피/간식", category: "커피·차", qty: 1, price: 1650, currency: "JPY", memo: "", photo: "", priority: false, done: false },
             { id: "k2", name: "문구/생활용품", category: "문구·잡화", qty: 1, price: 1200, currency: "JPY", memo: "", photo: "", priority: false, done: false }
@@ -425,11 +445,29 @@
       return `${mm}/${dd} ${hh}:${mi}`;
     }
 
-    function normalizeItem(it, fallbackCurrency) {
+    function normalizeFolderCategories(rawCats, items = []) {
+      const set = new Set(
+        Array.isArray(rawCats) && rawCats.length > 0
+          ? rawCats.map(c => String(c || "").trim()).filter(Boolean)
+          : DEFAULT_CATEGORIES
+      );
+      for (const it of items) {
+        const cat = String(it?.category || "").trim();
+        if (cat) set.add(cat);
+      }
+      if (!set.has("기타")) set.add("기타");
+      return Array.from(set);
+    }
+
+    function normalizeItem(it, fallbackCurrency, folderCategories) {
+      const cat = String(it.category || "기타").trim() || "기타";
+      if (folderCategories && !folderCategories.includes(cat)) {
+        folderCategories.push(cat);
+      }
       return {
         id: it.id || crypto.randomUUID(),
         name: it.name || "항목",
-        category: it.category || "기타",
+        category: cat,
         qty: Math.max(1, Number(it.qty) || 1),
         price: Number(it.price) || 0,
         currency: CURRENCIES[it.currency] ? it.currency : (fallbackCurrency || "JPY"),
@@ -437,6 +475,18 @@
         photo: it.photo || "",
         priority: Boolean(it.priority),
         done: Boolean(it.done)
+      };
+    }
+
+    function normalizeFolder(f, cur) {
+      const rawItems = Array.isArray(f.items) ? f.items : [];
+      const categories = normalizeFolderCategories(f.categories, rawItems);
+      return {
+        id: f.id || crypto.randomUUID(),
+        name: f.name || "폴더",
+        updatedAt: f.updatedAt || nowLabel(),
+        categories,
+        items: rawItems.map(it => normalizeItem(it, cur, categories))
       };
     }
 
@@ -448,12 +498,9 @@
         const cur = CURRENCIES[parsed.displayCurrency] ? parsed.displayCurrency : "JPY";
         return {
           displayCurrency: cur,
-          folders: Array.isArray(parsed.folders) ? parsed.folders.map(f => ({
-            id: f.id || crypto.randomUUID(),
-            name: f.name || "폴더",
-            updatedAt: f.updatedAt || nowLabel(),
-            items: (f.items || []).map(it => normalizeItem(it, cur))
-          })) : structuredClone(DEFAULT_DATA.folders)
+          folders: Array.isArray(parsed.folders)
+            ? parsed.folders.map(f => normalizeFolder(f, cur))
+            : structuredClone(DEFAULT_DATA.folders)
         };
       } catch {
         return structuredClone(DEFAULT_DATA);
@@ -517,20 +564,10 @@
           if (Array.isArray(parsed.folders)) {
             state = {
               displayCurrency: cur,
-              folders: parsed.folders.map(f => ({
-                id: f.id || crypto.randomUUID(),
-                name: f.name || "폴더",
-                updatedAt: f.updatedAt || nowLabel(),
-                items: (f.items || []).map(i => normalizeItem(i, cur))
-              }))
+              folders: parsed.folders.map(f => normalizeFolder(f, cur))
             };
           } else if (Array.isArray(parsed)) {
-            state.folders = parsed.map(f => ({
-              id: f.id || crypto.randomUUID(),
-              name: f.name || "폴더",
-              updatedAt: f.updatedAt || nowLabel(),
-              items: (f.items || []).map(i => normalizeItem(i, cur))
-            }));
+            state.folders = parsed.map(f => normalizeFolder(f, cur));
           }
           saveState(true);
           render();
@@ -590,10 +627,14 @@
       const folder = state.folders.find(f => f.id === activeFolderId);
       if (!folder) { activeFolderId = null; render(); return; }
 
+      folder.categories = normalizeFolderCategories(folder.categories, folder.items);
+      if (filterCategory !== "ALL" && !folder.categories.includes(filterCategory)) {
+        filterCategory = "ALL";
+      }
+
       const totalCount = folder.items.length;
       const doneCount = folder.items.filter(i => i.done).length;
       const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
-      const curCfg = CURRENCIES[state.displayCurrency] || CURRENCIES.JPY;
 
       const filtered = folder.items.filter(it => {
         const matchCat = filterCategory === "ALL" || it.category === filterCategory;
@@ -618,8 +659,9 @@
           </div>
           <hr class="divider" />
           <div class="folder-title" style="font-size:18px;margin-bottom:4px">${escapeHtml(folder.name)}</div>
-          <div class="meta" style="margin-bottom:10px">${totalCount}개 항목 · 마지막 수정 ${escapeHtml(folder.updatedAt || nowLabel())}</div>
+          <div class="meta" style="margin-bottom:10px">${totalCount}개 항목 · 카테고리 ${folder.categories.length}개 · 마지막 수정 ${escapeHtml(folder.updatedAt || nowLabel())}</div>
           <div class="actions">
+            <button class="btn-soft" onclick="openCategoryModal()">🏷️ 카테고리 관리</button>
             <button onclick="renameFolder('${folder.id}')">이름 변경</button>
             <button class="btn-danger" onclick="deleteFolder('${folder.id}')">폴더 삭제</button>
           </div>
@@ -644,7 +686,7 @@
           <input placeholder="제품명·메모 검색..." value="${escapeAttr(searchQuery)}" oninput="searchQuery = this.value; render();" />
           <select onchange="filterCategory = this.value; render();">
             <option value="ALL" ${filterCategory === "ALL" ? "selected" : ""}>전체 카테고리</option>
-            ${CATEGORIES.map(c => `<option value="${c}" ${filterCategory === c ? "selected" : ""}>${c}</option>`).join("")}
+            ${folder.categories.map(c => `<option value="${escapeAttr(c)}" ${filterCategory === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
           </select>
         </div>
 
@@ -674,6 +716,80 @@
       `;
     }
 
+    function openCategoryModal() {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      if (!folder) return;
+      folder.categories = normalizeFolderCategories(folder.categories, folder.items);
+
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target === this) closeModal()">
+          <div class="modal">
+            <h2>카테고리 관리 (${escapeHtml(folder.name)})</h2>
+            <div class="meta" style="margin-bottom:10px;">이 리스트 폴더에만 적용돼요. 항목을 삭제하진 않고, 사용 중인 카테고리를 지우면 '기타'로 옮겨져요.</div>
+            <div class="cat-manage-row">
+              <input id="newCatInput" type="text" placeholder="새 카테고리 이름 (예: 드럭스토어, 기념품)" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategoryToFolder();}" />
+              <button type="button" class="btn-primary" onclick="addCategoryToFolder()">추가</button>
+            </div>
+            <div class="cat-manage-list">
+              ${folder.categories.map(cat => {
+                const count = folder.items.filter(i => i.category === cat).length;
+                const canDelete = cat !== "기타";
+                return `
+                  <div class="cat-manage-item">
+                    <span>${escapeHtml(cat)} <span class="meta">(${count}개)</span></span>
+                    ${canDelete
+                      ? `<button type="button" class="btn-danger" style="padding:5px 10px;font-size:12px;" onclick="removeCategoryFromFolder('${escapeAttr(encodeURIComponent(cat))}')">삭제</button>`
+                      : `<span class="meta">기본</span>`}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="btn-soft" onclick="closeModal()">닫기</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addCategoryToFolder() {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      const input = document.getElementById("newCatInput");
+      if (!folder || !input) return;
+      const name = input.value.trim();
+      if (!name) { alert("카테고리 이름을 입력해 주세요."); return; }
+      if (folder.categories.includes(name)) { alert("이미 있는 카테고리예요."); return; }
+      folder.categories.push(name);
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      openCategoryModal();
+      render();
+    }
+
+    function removeCategoryFromFolder(encodedCat) {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      if (!folder) return;
+      const cat = decodeURIComponent(encodedCat);
+      if (cat === "기타") return;
+      const usedCount = folder.items.filter(i => i.category === cat).length;
+      const msg = usedCount > 0
+        ? `'${cat}' 카테고리를 삭제할까요? 이 폴더의 항목 ${usedCount}개는 '기타'로 변경돼요.`
+        : `'${cat}' 카테고리를 삭제할까요?`;
+      if (!confirm(msg)) return;
+
+      for (const item of folder.items) {
+        if (item.category === cat) item.category = "기타";
+      }
+      folder.categories = folder.categories.filter(c => c !== cat);
+      if (!folder.categories.includes("기타")) folder.categories.push("기타");
+      if (filterCategory === cat) filterCategory = "ALL";
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      openCategoryModal();
+      render();
+    }
+
     function openFolder(id) {
       activeFolderId = id;
       searchQuery = "";
@@ -684,7 +800,13 @@
     function addFolder() {
       const name = prompt("새 폴더 이름을 입력해 주세요 (예: 돈키호테, 면세점)");
       if (!name || !name.trim()) return;
-      state.folders.push({ id: crypto.randomUUID(), name: name.trim(), updatedAt: nowLabel(), items: [] });
+      state.folders.push({
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        updatedAt: nowLabel(),
+        categories: [...DEFAULT_CATEGORIES],
+        items: []
+      });
       saveState(false);
       render();
     }
@@ -719,9 +841,11 @@
 
     function openItemModal(itemId) {
       const folder = state.folders.find(f => f.id === activeFolderId);
+      folder.categories = normalizeFolderCategories(folder.categories, folder.items);
       const existing = itemId ? folder.items.find(i => i.id === itemId) : null;
       const curCode = existing ? existing.currency : state.displayCurrency;
       const curCfg = CURRENCIES[curCode] || CURRENCIES.JPY;
+      const selectedCat = existing ? existing.category : (folder.categories[0] || "기타");
       modalPhotoData = existing ? (existing.photo || "") : "";
 
       const root = document.getElementById("modalRoot");
@@ -736,7 +860,7 @@
             <div class="field">
               <label for="mCat">카테고리</label>
               <select id="mCat">
-                ${CATEGORIES.map(c => `<option value="${c}" ${(existing ? existing.category : CATEGORIES[0]) === c ? "selected" : ""}>${c}</option>`).join("")}
+                ${folder.categories.map(c => `<option value="${escapeAttr(c)}" ${selectedCat === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
             </div>
             <div class="field">
