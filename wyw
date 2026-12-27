@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>쇼핑 폴더 체크리스트</title>
+  <!-- 원하면 같은 폴더에 icon.png(카트 사진 정사각형)를 같이 올리고 아래 주석을 해제해 써 -->
+  <!-- <link rel="apple-touch-icon" sizes="180x180" href="/icon.png" /> -->
+  <style>
+    :root {
+      --bg: #fdf6f2;
+      --card: #ffffff;
+      --navy: #1f2a44;
+      --coral: #ff7b6b;
+      --coral-soft: #ffe8e4;
+      --border: #f0dfd8;
+      --muted: #6f7687;
+      --danger: #e14938;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+    }
+    body {
+      padding: 16px 14px 110px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(31, 42, 68, 0.05);
+      margin-bottom: 14px;
+      width: 100%;
+    }
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      word-break: break-word;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select, input, textarea {
+      font: inherit;
+      font-size: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      background: #fff;
+      color: var(--navy);
+      max-width: 100%;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--coral);
+      color: #fff;
+      border-color: var(--coral);
+    }
+    .btn-soft {
+      background: var(--coral-soft);
+      color: var(--navy);
+      border-color: transparent;
+    }
+    .btn-danger {
+      background: #fff;
+      color: var(--danger);
+      border-color: #f4ccc7;
+    }
+    .divider {
+      border: none;
+      border-top: 1px solid #f4e6e0;
+      margin: 12px 0;
+    }
+    .folder-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .folder-title {
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      word-break: break-word;
+    }
+    .badge {
+      font-size: 12px;
+      background: #f4f6fa;
+      color: var(--navy);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    /* 통계 카드 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .stat-box {
+      background: #fdf6f2;
+      border-radius: 14px;
+      padding: 10px 10px;
+      min-width: 0;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 15px;
+      font-weight: 800;
+      word-break: break-word;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #f3e4de;
+      border-radius: 999px;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--coral);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    /* 검색 & 카테고리 필터 */
+    .filter-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+      width: 100%;
+    }
+    /* 항목 카드 */
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+    .item-check {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      accent-color: var(--coral);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .item-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .item-title {
+      font-size: 16px;
+      font-weight: 700;
+      word-break: break-word;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .done {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .item-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .cat-pill {
+      background: var(--coral-soft);
+      color: var(--coral);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 8px;
+    }
+    .priority-pill {
+      background: #fff3cd;
+      color: #b4690e;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .item-memo {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      background: #faf5f2;
+      padding: 6px 8px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .item-thumb {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-top: 8px;
+      display: block;
+      cursor: pointer;
+    }
+    /* 플로팅 추가 버튼 (Netlify 배지 위에 오도록 bottom 조정) */
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 64px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--coral);
+      color: #fff;
+      border: none;
+      font-size: 28px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(255, 123, 107, 0.45);
+      z-index: 50;
+      cursor: pointer;
+    }
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 42, 68, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 22px;
+      padding: 20px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 16px 40px rgba(31, 42, 68, 0.2);
+    }
+    .modal h2 {
+      font-size: 19px;
+      margin: 0 0 14px;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+    }
+    .field-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      margin: 12px 0 16px;
+      cursor: pointer;
+    }
+    .field-check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--coral);
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .preview-img {
+      max-width: 100%;
+      max-height: 140px;
+      border-radius: 10px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app"></div>
+  <div id="modalRoot"></div>
+
+  <script>
+    const CURRENCIES = {
+      JPY: { label: "🇯🇵 일본 엔 (JPY)", symbol: "¥", decimals: 0 },
+      KRW: { label: "🇰🇷 한국 원 (KRW)", symbol: "₩", decimals: 0 },
+      USD: { label: "🇺🇸 미국 달러 (USD)", symbol: "$", decimals: 2 },
+      CNY: { label: "🇨🇳 중국 위안 (CNY)", symbol: "CN¥", decimals: 2 },
+      VND: { label: "🇻🇳 베트남 동 (VND)", symbol: "₫", decimals: 0 },
+      TWD: { label: "🇹🇼 대만 달러 (TWD)", symbol: "NT$", decimals: 0 },
+      HKD: { label: "🇭🇰 홍콩 달러 (HKD)", symbol: "HK$", decimals: 2 },
+      SGD: { label: "🇸🇬 싱가포르 달러 (SGD)", symbol: "S$", decimals: 2 },
+      THB: { label: "🇹🇭 태국 바트 (THB)", symbol: "฿", decimals: 2 },
+      PHP: { label: "🇵🇭 필리핀 페소 (PHP)", symbol: "₱", decimals: 2 },
+      MYR: { label: "🇲🇾 말레이시아 링깃 (MYR)", symbol: "RM", decimals: 2 },
+      IDR: { label: "🇮🇩 인도네시아 루피아 (IDR)", symbol: "Rp", decimals: 0 },
+      INR: { label: "🇮🇳 인도 루피 (INR)", symbol: "₹", decimals: 2 },
+      AUD: { label: "🇦🇺 호주 달러 (AUD)", symbol: "A$", decimals: 2 },
+      NZD: { label: "🇳🇿 뉴질랜드 달러 (NZD)", symbol: "NZ$", decimals: 2 },
+      CAD: { label: "🇨🇦 캐나다 달러 (CAD)", symbol: "CA$", decimals: 2 },
+      EUR: { label: "🇪🇺 유로 (EUR)", symbol: "€", decimals: 2 },
+      GBP: { label: "🇬🇧 영국 파운드 (GBP)", symbol: "£", decimals: 2 },
+      CHF: { label: "🇨🇭 스위스 프랑 (CHF)", symbol: "CHF ", decimals: 2 },
+      MXN: { label: "🇲🇽 멕시코 페소 (MXN)", symbol: "MX$", decimals: 2 },
+      BRL: { label: "🇧🇷 브라질 헤알 (BRL)", symbol: "R$", decimals: 2 },
+      AED: { label: "🇦🇪 UAE 디르함 (AED)", symbol: "AED ", decimals: 2 },
+      TRY: { label: "🇹🇷 튀르키예 리라 (TRY)", symbol: "₺", decimals: 2 },
+      ZAR: { label: "🇿🇦 남아공 랜드 (ZAR)", symbol: "R", decimals: 2 }
+    };
+
+    const CATEGORIES = ["입욕제", "의약품", "화장품·뷰티", "간식·식품", "커피·차", "문구·잡화", "생활용품", "기타"];
+    const STORAGE_KEY = "japan_shopping_folders_v2";
+
+    const DEFAULT_DATA = {
+      displayCurrency: "JPY",
+      folders: [
+        {
+          id: "donki",
+          name: "돈키호테 메인",
+          updatedAt: nowLabel(),
+          items: [
+            { id: "d1", name: "입욕제 세트", category: "입욕제", qty: 1, price: 1200, currency: "JPY", memo: "", photo: "", priority: true, done: false },
+            { id: "d2", name: "마스크팩", category: "화장품·뷰티", qty: 2, price: 729, currency: "JPY", memo: "", photo: "", priority: false, done: false },
+            { id: "d3", name: "의약품/진통제", category: "의약품", qty: 1, price: 3000, currency: "JPY", memo: "", photo: "", priority: false, done: false }
+          ]
+        },
+        {
+          id: "kaldi-loft",
+          name: "칼디·로프트·기타",
+          updatedAt: nowLabel(),
+          items: [
+            { id: "k1", name: "커피/간식", category: "커피·차", qty: 1, price: 1650, currency: "JPY", memo: "", photo: "", priority: false, done: false },
+            { id: "k2", name: "문구/생활용품", category: "문구·잡화", qty: 1, price: 1200, currency: "JPY", memo: "", photo: "", priority: false, done: false }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeFolderId = null;
+    let searchQuery = "";
+    let filterCategory = "ALL";
+    let modalPhotoData = "";
+
+    function nowLabel() {
+      const d = new Date();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function normalizeItem(it, fallbackCurrency) {
+      return {
+        id: it.id || crypto.randomUUID(),
+        name: it.name || "항목",
+        category: it.category || "기타",
+        qty: Math.max(1, Number(it.qty) || 1),
+        price: Number(it.price) || 0,
+        currency: CURRENCIES[it.currency] ? it.currency : (fallbackCurrency || "JPY"),
+        memo: it.memo || "",
+        photo: it.photo || "",
+        priority: Boolean(it.priority),
+        done: Boolean(it.done)
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        const parsed = JSON.parse(raw);
+        const cur = CURRENCIES[parsed.displayCurrency] ? parsed.displayCurrency : "JPY";
+        return {
+          displayCurrency: cur,
+          folders: Array.isArray(parsed.folders) ? parsed.folders.map(f => ({
+            id: f.id || crypto.randomUUID(),
+            name: f.name || "폴더",
+            updatedAt: f.updatedAt || nowLabel(),
+            items: (f.items || []).map(it => normalizeItem(it, cur))
+          })) : structuredClone(DEFAULT_DATA.folders)
+        };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveState(showToast = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (showToast) alert("저장 완료!");
+      } catch (e) {
+        alert("저장 공간이 부족해요. 사진 크기를 줄이거나 일부 사진을 삭제해 주세요.");
+      }
+    }
+
+    function formatMoney(amount, currencyCode) {
+      const cfg = CURRENCIES[currencyCode] || CURRENCIES.JPY;
+      const num = Number(amount) || 0;
+      const formatted = num.toLocaleString("ko-KR", {
+        minimumFractionDigits: cfg.decimals,
+        maximumFractionDigits: cfg.decimals
+      });
+      return `${cfg.symbol}${formatted}`;
+    }
+
+    function calcTotals(items, onlyDone = false) {
+      const map = {};
+      for (const it of items) {
+        if (onlyDone && !it.done) continue;
+        const cur = it.currency || state.displayCurrency;
+        const line = (Number(it.price) || 0) * (Number(it.qty) || 1);
+        map[cur] = (map[cur] || 0) + line;
+      }
+      const entries = Object.entries(map);
+      if (entries.length === 0) return formatMoney(0, state.displayCurrency);
+      return entries.map(([cur, sum]) => formatMoney(sum, cur)).join(" + ");
+    }
+
+    function folderSummary(folder) {
+      const doneCount = folder.items.filter(i => i.done).length;
+      return `${folder.items.length}개 항목 · 완료 ${doneCount}개 · ${calcTotals(folder.items, false)}`;
+    }
+
+    function exportJson() {
+      saveState(false);
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "japan-shopping-folders.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJson(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const cur = CURRENCIES[parsed.displayCurrency] ? parsed.displayCurrency : state.displayCurrency;
+          if (Array.isArray(parsed.folders)) {
+            state = {
+              displayCurrency: cur,
+              folders: parsed.folders.map(f => ({
+                id: f.id || crypto.randomUUID(),
+                name: f.name || "폴더",
+                updatedAt: f.updatedAt || nowLabel(),
+                items: (f.items || []).map(i => normalizeItem(i, cur))
+              }))
+            };
+          } else if (Array.isArray(parsed)) {
+            state.folders = parsed.map(f => ({
+              id: f.id || crypto.randomUUID(),
+              name: f.name || "폴더",
+              updatedAt: f.updatedAt || nowLabel(),
+              items: (f.items || []).map(i => normalizeItem(i, cur))
+            }));
+          }
+          saveState(true);
+          render();
+        } catch {
+          alert("JSON 형식을 읽을 수 없어요.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function currencyOptions(selected) {
+      return Object.entries(CURRENCIES)
+        .map(([code, cfg]) => `<option value="${code}" ${code === selected ? "selected" : ""}>${cfg.label}</option>`)
+        .join("");
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+
+      if (!activeFolderId) {
+        app.innerHTML = `
+          <div class="panel">
+            <div class="top-row">
+              <h1>🛍️ 쇼핑 폴더</h1>
+              <div class="actions">
+                <button class="btn-primary" onclick="saveState(true)">💾 저장</button>
+                <button onclick="exportJson()">내보내기</button>
+                <label class="btn-soft" style="padding:9px 12px;border-radius:12px;cursor:pointer;font-weight:600;">
+                  가져오기
+                  <input type="file" accept="application/json" style="display:none" onchange="if(this.files[0]) importJson(this.files[0])" />
+                </label>
+              </div>
+            </div>
+            <div class="top-row" style="margin-bottom:0">
+              <span class="meta">총 ${state.folders.length}개 리스트 폴더</span>
+              <div class="actions">
+                <select aria-label="기본 화폐 단위" onchange="state.displayCurrency = this.value; saveState(false); render();">
+                  ${currencyOptions(state.displayCurrency)}
+                </select>
+                <button class="btn-soft" onclick="addFolder()">+ 새 리스트(폴더) 만들기</button>
+              </div>
+            </div>
+          </div>
+          ${state.folders.map(f => `
+            <div class="folder-card" onclick="openFolder('${f.id}')">
+              <div style="min-width:0">
+                <div class="folder-title">📁 ${escapeHtml(f.name)}</div>
+                <div class="meta">${folderSummary(f)}</div>
+              </div>
+              <span class="badge">${escapeHtml(f.updatedAt || "방금 전")} &gt;</span>
+            </div>
+          `).join("")}
+        `;
+        return;
+      }
+
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      if (!folder) { activeFolderId = null; render(); return; }
+
+      const totalCount = folder.items.length;
+      const doneCount = folder.items.filter(i => i.done).length;
+      const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+      const curCfg = CURRENCIES[state.displayCurrency] || CURRENCIES.JPY;
+
+      const filtered = folder.items.filter(it => {
+        const matchCat = filterCategory === "ALL" || it.category === filterCategory;
+        const q = searchQuery.trim().toLowerCase();
+        const matchQ = !q || it.name.toLowerCase().includes(q) || (it.memo || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      app.innerHTML = `
+        <div class="panel">
+          <div class="top-row">
+            <button onclick="activeFolderId = null; searchQuery = ''; filterCategory = 'ALL'; render();">← 폴더 목록</button>
+            <h1>🛍️ 리스트 상세</h1>
+          </div>
+          <div class="actions" style="margin-bottom:4px">
+            <button class="btn-primary" onclick="saveState(true)">💾 저장</button>
+            <button onclick="exportJson()">내보내기</button>
+            <label style="padding:9px 12px;border-radius:12px;border:1px solid var(--border);background:#fff;cursor:pointer;font-weight:600;font-size:14px;">
+              가져오기
+              <input type="file" accept="application/json" style="display:none" onchange="if(this.files[0]) importJson(this.files[0])" />
+            </label>
+          </div>
+          <hr class="divider" />
+          <div class="folder-title" style="font-size:18px;margin-bottom:4px">${escapeHtml(folder.name)}</div>
+          <div class="meta" style="margin-bottom:10px">${totalCount}개 항목 · 마지막 수정 ${escapeHtml(folder.updatedAt || nowLabel())}</div>
+          <div class="actions">
+            <button onclick="renameFolder('${folder.id}')">이름 변경</button>
+            <button class="btn-danger" onclick="deleteFolder('${folder.id}')">폴더 삭제</button>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">진행률</div>
+              <div class="stat-val">${doneCount}/${totalCount}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">예상 합계</div>
+              <div class="stat-val">${calcTotals(folder.items, false)}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">구매 완료 금액</div>
+              <div class="stat-val">${calcTotals(folder.items, true)}</div>
+            </div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+
+        <div class="filter-row">
+          <input placeholder="제품명·메모 검색..." value="${escapeAttr(searchQuery)}" oninput="searchQuery = this.value; render();" />
+          <select onchange="filterCategory = this.value; render();">
+            <option value="ALL" ${filterCategory === "ALL" ? "selected" : ""}>전체 카테고리</option>
+            ${CATEGORIES.map(c => `<option value="${c}" ${filterCategory === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </div>
+
+        ${filtered.length === 0
+          ? `<div class="panel"><div class="meta" style="text-align:center;padding:12px 0;">표시할 항목이 없어요. 오른쪽 아래 + 버튼을 눌러 추가해 보세요!</div></div>`
+          : filtered.map(item => `
+            <div class="item-card">
+              <input class="item-check" type="checkbox" ${item.done ? "checked" : ""} onchange="toggleItem('${item.id}')" />
+              <div class="item-body">
+                <div class="item-title ${item.done ? "done" : ""}">
+                  <span>${escapeHtml(item.name)}</span>
+                  ${item.priority ? `<span class="priority-pill">필수 1순위</span>` : ""}
+                </div>
+                <div class="item-tags">
+                  <span class="cat-pill">${escapeHtml(item.category || "기타")}</span>
+                  <span>수량 ${item.qty} · ${formatMoney(item.price, item.currency || state.displayCurrency)}</span>
+                  ${item.qty > 1 ? `<span class="meta">(합 ${formatMoney(item.price * item.qty, item.currency || state.displayCurrency)})</span>` : ""}
+                </div>
+                ${item.memo ? `<div class="item-memo">${escapeHtml(item.memo)}</div>` : ""}
+                ${item.photo ? `<img class="item-thumb" src="${item.photo}" alt="첨부 사진" onclick="viewPhoto('${item.id}')" />` : ""}
+              </div>
+              <button onclick="openItemModal('${item.id}')">✏️ 수정</button>
+            </div>
+          `).join("")}
+
+        <button class="fab" aria-label="새 항목 추가" onclick="openItemModal(null)">+</button>
+      `;
+    }
+
+    function openFolder(id) {
+      activeFolderId = id;
+      searchQuery = "";
+      filterCategory = "ALL";
+      render();
+    }
+
+    function addFolder() {
+      const name = prompt("새 폴더 이름을 입력해 주세요 (예: 돈키호테, 면세점)");
+      if (!name || !name.trim()) return;
+      state.folders.push({ id: crypto.randomUUID(), name: name.trim(), updatedAt: nowLabel(), items: [] });
+      saveState(false);
+      render();
+    }
+
+    function renameFolder(id) {
+      const folder = state.folders.find(f => f.id === id);
+      if (!folder) return;
+      const name = prompt("새 폴더 이름을 입력해 주세요", folder.name);
+      if (!name || !name.trim()) return;
+      folder.name = name.trim();
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      render();
+    }
+
+    function deleteFolder(id) {
+      if (!confirm("이 폴더와 안의 항목을 모두 삭제할까요?")) return;
+      state.folders = state.folders.filter(f => f.id !== id);
+      activeFolderId = null;
+      saveState(false);
+      render();
+    }
+
+    function toggleItem(id) {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      const item = folder.items.find(i => i.id === id);
+      item.done = !item.done;
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      render();
+    }
+
+    function openItemModal(itemId) {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      const existing = itemId ? folder.items.find(i => i.id === itemId) : null;
+      const curCode = existing ? existing.currency : state.displayCurrency;
+      const curCfg = CURRENCIES[curCode] || CURRENCIES.JPY;
+      modalPhotoData = existing ? (existing.photo || "") : "";
+
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target === this) closeModal()">
+          <div class="modal">
+            <h2>${existing ? "항목 수정" : "새 항목 추가"}</h2>
+            <div class="field">
+              <label for="mName">제품명</label>
+              <input id="mName" type="text" placeholder="예: 말차 키트캣" value="${escapeAttr(existing ? existing.name : "")}" />
+            </div>
+            <div class="field">
+              <label for="mCat">카테고리</label>
+              <select id="mCat">
+                ${CATEGORIES.map(c => `<option value="${c}" ${(existing ? existing.category : CATEGORIES[0]) === c ? "selected" : ""}>${c}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="mQty">수량</label>
+              <input id="mQty" type="number" min="1" step="1" value="${existing ? existing.qty : 1}" />
+            </div>
+            <div class="field">
+              <label for="mPrice">예상 금액 (${curCfg.symbol}, 개당)</label>
+              <input id="mPrice" type="number" min="0" step="any" value="${existing ? existing.price : 0}" />
+            </div>
+            <div class="field">
+              <label for="mMemo">메모</label>
+              <textarea id="mMemo" rows="2" placeholder="색상, 옵션, 주의사항 등">${escapeHtml(existing ? (existing.memo || "") : "")}</textarea>
+            </div>
+            <div class="field">
+              <label for="mPhoto">사진 첨부</label>
+              <input id="mPhoto" type="file" accept="image/*" onchange="handlePhotoUpload(event)" />
+              <div id="mPhotoPreviewWrap">
+                ${modalPhotoData ? `<img class="preview-img" src="${modalPhotoData}" /><button type="button" class="btn-danger" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="clearModalPhoto()">사진 제거</button>` : ""}
+              </div>
+            </div>
+            <label class="field-check">
+              <input id="mPriority" type="checkbox" ${existing && existing.priority ? "checked" : ""} />
+              <span>필수 1순위</span>
+            </label>
+            <div class="modal-actions">
+              ${existing ? `<button type="button" class="btn-danger" style="margin-right:auto" onclick="deleteItemFromModal('${existing.id}')">삭제</button>` : ""}
+              <button type="button" onclick="closeModal()">취소</button>
+              <button type="button" class="btn-primary" onclick="saveItemFromModal('${existing ? existing.id : ""}')">적용</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const MAX = 640;
+          let w = img.width, h = img.height;
+          if (w > MAX || h > MAX) {
+            if (w > h) { h = Math.round((h * MAX) / w); w = MAX; }
+            else { w = Math.round((w * MAX) / h); h = MAX; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          modalPhotoData = canvas.toDataURL("image/jpeg", 0.72);
+          document.getElementById("mPhotoPreviewWrap").innerHTML =
+            `<img class="preview-img" src="${modalPhotoData}" /><button type="button" class="btn-danger" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="clearModalPhoto()">사진 제거</button>`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearModalPhoto() {
+      modalPhotoData = "";
+      const wrap = document.getElementById("mPhotoPreviewWrap");
+      if (wrap) wrap.innerHTML = "";
+      const inp = document.getElementById("mPhoto");
+      if (inp) inp.value = "";
+    }
+
+    function saveItemFromModal(existingId) {
+      const name = document.getElementById("mName").value.trim();
+      if (!name) { alert("제품명을 입력해 주세요."); return; }
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      const data = {
+        id: existingId || crypto.randomUUID(),
+        name,
+        category: document.getElementById("mCat").value,
+        qty: Math.max(1, Number(document.getElementById("mQty").value) || 1),
+        price: Math.max(0, Number(document.getElementById("mPrice").value) || 0),
+        currency: existingId
+          ? (folder.items.find(i => i.id === existingId)?.currency || state.displayCurrency)
+          : state.displayCurrency,
+        memo: document.getElementById("mMemo").value.trim(),
+        photo: modalPhotoData,
+        priority: document.getElementById("mPriority").checked,
+        done: existingId ? Boolean(folder.items.find(i => i.id === existingId)?.done) : false
+      };
+
+      if (existingId) {
+        const idx = folder.items.findIndex(i => i.id === existingId);
+        if (idx >= 0) folder.items[idx] = data;
+      } else {
+        folder.items.push(data);
+      }
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      closeModal();
+      render();
+    }
+
+    function deleteItemFromModal(id) {
+      if (!confirm("이 항목을 삭제할까요?")) return;
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      folder.items = folder.items.filter(i => i.id !== id);
+      folder.updatedAt = nowLabel();
+      saveState(false);
+      closeModal();
+      render();
+    }
+
+    function viewPhoto(id) {
+      const folder = state.folders.find(f => f.id === activeFolderId);
+      const item = folder.items.find(i => i.id === id);
+      if (!item || !item.photo) return;
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" style="text-align:center;padding:12px;">
+            <img src="${item.photo}" style="max-width:100%;max-height:75vh;border-radius:12px;" />
+            <div style="margin-top:10px;"><button onclick="closeModal()">닫기</button></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function closeModal() {
+      document.getElementById("modalRoot").innerHTML = "";
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    render();
+  </script>
+</body>
+</html>
